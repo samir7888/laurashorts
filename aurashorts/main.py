@@ -26,8 +26,10 @@ def run(args):
             print(f"[main] skip {c.source_id}: {e}")
         if len(good) == config.N_CLIPS:
             break
-    if len(good) < config.N_CLIPS:
-        sys.exit(f"[main] only {len(good)} usable clips (need {config.N_CLIPS}) - aborting without upload")
+    if not good:
+        sys.exit("[main] no usable clips found - aborting without upload")
+    elif len(good) < config.N_CLIPS:
+        print(f"[main] only {len(good)} usable clips (requested {config.N_CLIPS}) - rendering with what we have")
 
     ordered, meta = director.direct(topic, good)
     for c in ordered:

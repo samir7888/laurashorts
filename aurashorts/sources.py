@@ -103,7 +103,12 @@ print(f"[yt] {len(found)} short candidates", flush=True)
 
 clips = []
 opts = _opts({
-    "format": "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080][ext=mp4]/b[height<=1080]",
+    # Prefer combined MP4 first (works for most Shorts), then video+audio merge, then any single best.
+    "format": (
+        "best[ext=mp4][height<=1080]/"
+        "bv*[height<=1080][ext=mp4]+ba/bv*[height<=1080]+ba/"
+        "b[height<=1080]/best"
+    ),
     "merge_output_format": "mp4",
     "outtmpl": str(outdir / "%(id)s.%(ext)s"),
 })
@@ -925,37 +930,134 @@ def from_giphy(queries, need, used, outdir):
 
 
 # ---------------------------------------------------------------- Internet Archive (NO key; CC/public-domain mostly)
+_ARCHIVE_STOP = {
+    "funniest", "funny", "best", "shorts", "short", "video", "videos", "viral",
+    "craziest", "insane", "insanely", "most", "satisfying", "amazing", "wow",
+    "moments", "items", "builds", "setups", "compilation",
+}
+
+
+def _search_terms(q):
+    """Normalize a search phrase into meaningful terms for strict matching/stemming."""
+    import re
+    terms = []
+    for w in re.findall(r"[a-z0-9]+", (q or "").lower()):
+        if len(w) < 3 or w in _ARCHIVE_STOP:
+            continue
+        if len(w) > 4 and w.endswith("s") and not w.endswith("ss"):
+            w = w[:-1]
+        if w not in terms:
+            terms.append(w)
+    return terms
+
+
+def _archive_field_query(q):
+    """Require the main topic word in the title; full-text matches random descriptions."""
+    terms = _search_terms(q)
+    if not terms:
+        return None
+    if len(terms) == 1:
+        return f"title:({terms[0]}) AND mediatype:(movies)"
+    rest = " AND ".join(terms[1:])
+    return f"title:({terms[0]}) AND (title:({rest}) OR subject:({rest})) AND mediatype:(movies)"
+
+
+def _archive_text(doc, key):
+    v = doc.get(key) or ""
+    if isinstance(v, list):
+        return " ".join(str(x) for x in v)
+    return str(v)
+
+
+def _archive_relevance(doc, terms):
+    """Score title-heavy matches; reject items where the topic word only appears in tags."""
+    title = _archive_text(doc, "title").lower()
+    subject = _archive_text(doc, "subject").lower()
+    if terms and terms[0] not in title:
+        return 0
+    score = 0
+    for t in terms:
+        if t in title:
+            score += 3
+        elif t in subject:
+            score += 1
+    return score
+
+
 def from_archive(queries, need, used, outdir):
     from urllib.parse import quote
-    clips = []
-    for q in queries:
+
+    # More specific queries first (e.g. "scooter fails" before "scooter").
+    ordered = sorted(queries, key=lambda q: len(_search_terms(q)), reverse=True)
+    candidates = {}
+
+    # Collect and rank matches first, so all-title matches win over tag-only matches.
+    for q in ordered:
+        terms = _search_terms(q)
+        aq = _archive_field_query(q)
+        if not aq:
+            continue
         j = _get_json("https://archive.org/advancedsearch.php",
-                      params={"q": f"({q}) AND mediatype:(movies)", "fl[]": "identifier", "rows": 15,
-                              "output": "json", "sort[]": "downloads desc"})
+                      params={"q": aq, "fl[]": ["identifier", "title", "subject"],
+                              "rows": 20, "output": "json", "sort[]": "downloads desc"})
         for d in (j.get("response") or {}).get("docs", []):
-            ident = d["identifier"]
-            sid = f"archive_{ident}"
-            if sid in used or any(c.source_id == sid for c in clips):
+            ident = d.get("identifier")
+            if not ident:
                 continue
-            meta = _get_json(f"https://archive.org/metadata/{ident}")
-            files = [f for f in meta.get("files", []) if f.get("name", "").lower().endswith(".mp4")
-                     and 1_000_000 < int(f.get("size") or 0) < 80_000_000]
-            if not files:
+            score = _archive_relevance(d, terms)
+            if score < 4:  # main topic word must be in the title
                 continue
-            f = max(files, key=lambda f: int(f["size"]))
-            dest = outdir / f"{sid}.mp4"
-            if not _download(f"https://archive.org/download/{ident}/{quote(f['name'])}", dest, max_mb=80):
+            if ident not in candidates or score > candidates[ident][0]:
+                candidates[ident] = (score, d)
+
+    # Relaxed pass: if strict matches are short, allow topic-only title/subject matches.
+    if len(candidates) < need:
+        relaxed_seen = set()
+        for q in ordered:
+            terms = _search_terms(q)
+            if not terms:
                 continue
-            try:
-                if not (5 <= probe(dest)[0] <= 900):
-                    dest.unlink(missing_ok=True)
+            main = terms[0]
+            rq = f"(title:({main}) OR subject:({main})) AND mediatype:(movies)"
+            j = _get_json("https://archive.org/advancedsearch.php",
+                          params={"q": rq, "fl[]": ["identifier", "title", "subject"],
+                                  "rows": 20, "output": "json", "sort[]": "downloads desc"})
+            for d in (j.get("response") or {}).get("docs", []):
+                ident = d.get("identifier")
+                if not ident or ident in relaxed_seen or ident in candidates:
                     continue
-            except Exception:  # noqa: BLE001
+                text = (_archive_text(d, "title") + " " + _archive_text(d, "subject")).lower()
+                if main not in text:
+                    continue
+                relaxed_seen.add(ident)
+                candidates[ident] = (3 if main in _archive_text(d, "title").lower() else 1, d)
+
+    clips = []
+    for score, d in sorted(candidates.values(), key=lambda x: -x[0]):
+        ident = d["identifier"]
+        sid = f"archive_{ident}"
+        if sid in used or any(c.source_id == sid for c in clips):
+            continue
+        meta = _get_json(f"https://archive.org/metadata/{ident}")
+        files = [f for f in meta.get("files", []) if f.get("name", "").lower().endswith(".mp4")
+                 and 1_000_000 < int(f.get("size") or 0) < 80_000_000]
+        if not files:
+            continue
+        f = max(files, key=lambda f: int(f["size"]))
+        dest = outdir / f"{sid}.mp4"
+        if not _download(f"https://archive.org/download/{ident}/{quote(f['name'])}", dest, max_mb=80):
+            continue
+        try:
+            if not (5 <= probe(dest)[0] <= 900):
                 dest.unlink(missing_ok=True)
                 continue
-            clips.append(Clip(path=str(dest), source_id=sid, title=q))
-            if len(clips) >= need:
-                return clips
+        except Exception:  # noqa: BLE001
+            dest.unlink(missing_ok=True)
+            continue
+        real_title = _archive_text(d, "title") or _archive_text(d, "subject") or ident
+        clips.append(Clip(path=str(dest), source_id=sid, title=f"{real_title[:100]} ({ident}) [rel={score}]"))
+        if len(clips) >= need:
+            return clips
     return clips
 
 

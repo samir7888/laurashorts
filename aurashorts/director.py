@@ -6,7 +6,7 @@ from . import config, gemini, topics
 FALLBACK = [("Oh no", "😱"), ("RIP Bro", "😭"), ("Wrong move", "🤦"), ("Kaboom", "💥"), ("So bad", "💀"),
             ("Nope", "🙅"), ("Genius", "🧠"), ("Not again", "😩"), ("Pure chaos", "🌪️"), ("Why tho", "🤨"),
             ("Respect", "🫡"), ("Plot twist", "😳"), ("Brutal", "🥶"), ("Legend", "🐐")]
-CHANNEL_BLURB = ("Welcome to AuraShorts! The craziest fails, unreal wins and brain-melting moments get ranked and "
+CHANNEL_BLURB = ("Welcome to LauraShorts! The craziest fails, unreal wins and brain-melting moments get ranked and "
                  "delivered straight into your doom-scrolling session. Subscribe for more rankings.")
 
 
