@@ -1,0 +1,8 @@
+yt-dlp
+requests
+numpy
+Pillow
+google-api-python-client
+google-auth
+google-auth-oauthlib
+scipy

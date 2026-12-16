@@ -1,0 +1,71 @@
+name: AuraShorts - make & upload
+
+on:
+  schedule:
+    # 3 uploads/day (UTC). Nepal time = UTC+5:45 -> ~09:15, 15:45, 21:15. GitHub cron can drift 5-30 min.
+    - cron: "30 3 * * *"
+    - cron: "0 10 * * *"
+    - cron: "30 15 * * *"
+  workflow_dispatch:
+    inputs:
+      no_upload:
+        description: "Render only (skip YouTube upload)"
+        type: boolean
+        default: false
+      topic:
+        description: "Optional manual topic: Funniest|Tattoo|Fails|tattoo fails funny"
+        required: false
+
+concurrency: shorts-run   # never run two at once (they both write state/history.json)
+
+permissions:
+  contents: write   # to commit state/history.json
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - uses: actions/setup-node@v4          # yt-dlp needs a JS runtime for YouTube
+        with: { node-version: "20" }
+      - name: System deps (ffmpeg + colour emoji font)
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg fonts-noto-color-emoji
+      - run: pip install -r requirements.txt
+      - name: Write yt-dlp cookies (optional, helps against YouTube bot checks on runner IPs)
+        env: { YT_COOKIES: "${{ secrets.YT_COOKIES }}" }
+        run: |
+          if [ -n "$YT_COOKIES" ]; then printf '%s' "$YT_COOKIES" > "$RUNNER_TEMP/cookies.txt"; echo "YT_COOKIES_FILE=$RUNNER_TEMP/cookies.txt" >> "$GITHUB_ENV"; fi
+      - name: Write TikTok cookies (optional, enables hashtag/creator-page search)
+        env: { TIKTOK_COOKIES: "${{ secrets.TIKTOK_COOKIES }}" }
+        run: |
+          if [ -n "$TIKTOK_COOKIES" ]; then printf '%s' "$TIKTOK_COOKIES" > "$RUNNER_TEMP/tiktok_cookies.txt"; echo "TIKTOK_COOKIES_FILE=$RUNNER_TEMP/tiktok_cookies.txt" >> "$GITHUB_ENV"; fi
+      - name: Make + upload one short
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          COVERR_API_KEY: ${{ secrets.COVERR_API_KEY }}
+          GIPHY_API_KEY: ${{ secrets.GIPHY_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          SOURCE_ORDER: tiktok,youtube,archive
+        run: |
+          ARGS=""
+          if [ "${{ github.event.inputs.no_upload }}" = "true" ]; then ARGS="$ARGS --no-upload"; fi
+          if [ -n "${{ github.event.inputs.topic }}" ]; then ARGS="$ARGS --topic '${{ github.event.inputs.topic }}'"; fi
+          eval python -m aurashorts.main $ARGS
+      - name: Save history (prevents repeating topics/clips)
+        if: success()
+        run: |
+          git config user.name "aurashorts-bot"; git config user.email "bot@users.noreply.github.com"
+          git add state/history.json
+          git diff --cached --quiet || (git commit -m "state: update history [skip ci]" && git pull --rebase && git push)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: rendered-short, path: out/*.mp4, retention-days: 3, if-no-files-found: ignore }

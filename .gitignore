@@ -1,0 +1,13 @@
+work/
+out/
+__pycache__/
+*.pyc
+cookies.txt
+yt_cookies.txt
+client_secret*.json
+.env
+assets/fonts/Montserrat-ExtraBold.ttf
+assets/fonts/Montserrat[wght].ttf
+assets/fonts/NotoColorEmoji.ttf
+
+
