@@ -30,7 +30,8 @@
   "Ranking Craziest trampoline dodgeball Fails",
   "Ranking Wildest inflatable obstacle course Tricks",
   "Ranking Best giant water balloon Moments",
-  "Ranking Funniest Gym Fails"
+  "Ranking Funniest Gym Fails",
+  "Ranking Funniest automatic sliding door Fails"
  ],
  "sources": [
   "AdmSUV9pkPA",
@@ -216,6 +217,12 @@
   "tt7518124403616615685",
   "tt7515526367530847493",
   "tt7233605142866562309",
-  "tt7520719669376912696"
+  "tt7520719669376912696",
+  "archive_map-sensor-clean",
+  "archive_kena-sensor-tiktok-wa",
+  "archive_76532850OrientationSensor1",
+  "archive_UvSensorWithUvLed",
+  "archive_jsc2017m001151_Space_Debris_Sensor",
+  "archive_sensor_202211"
  ]
 }
