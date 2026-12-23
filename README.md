@@ -22,12 +22,10 @@ punch-zoom, synthesised whoosh/pop/impact/riser/ding, loudnorm -12 LUFS) -> YouT
 
 ## Clip length and relevance
 Sources up to `MAX_CLIP_SECONDS` (12) are used whole. Longer ones are trimmed to about `CLIP_SECONDS` (9), at least
-`MIN_CLIP_SECONDS` (6). With a Gemini key, each candidate is watched first: off-topic ones are dropped and the full
-moment is picked. Fewer than `MIN_CLIPS` (4) usable clips means no video and no upload.
-The Internet Archive is the last fallback. Its matches are often unrelated, so its clips are only used when Gemini
-has watched them.
-If fewer than `MIN_CLIPS` match the topic, the closest and funniest complete clips fill the gap (searching general
-funny clips if needed) and the video is titled "Ranking Funniest Random Moments".
+`MIN_CLIP_SECONDS` (6). With a Gemini key, each candidate is watched first and the full moment is picked.
+On-topic clips go first. If there are fewer than 4, the closest and funniest safe clips fill the gap and the video is
+titled "Ranking Funniest Random Moments". Unsafe clips are never used. A video is made with as few as `MIN_CLIPS` (1).
+The Internet Archive is the last fallback, and its clips are only used when Gemini has checked them.
 
 ## If YouTube says "confirm you're not a bot"
 The block is mainly on the IP address of GitHub's servers. The workflow runs a PO token provider, which may help but

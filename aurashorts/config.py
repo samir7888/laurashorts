@@ -28,7 +28,7 @@ DIM_ALPHA = 0.55
 
 # ---- structure -----------------------------------------------------------
 N_CLIPS = int(os.getenv("N_CLIPS", "6"))
-MIN_CLIPS = int(os.getenv("MIN_CLIPS", "4"))              # fewer on-topic clips than this -> no video
+MIN_CLIPS = int(os.getenv("MIN_CLIPS", "1"))              # fewer safe clips than this -> no video
 MIN_CLIP_SECONDS = float(os.getenv("MIN_CLIP_SECONDS", "6"))
 CLIP_SECONDS = float(os.getenv("CLIP_SECONDS", "9"))      # target length when trimming a long source
 MAX_CLIP_SECONDS = float(os.getenv("MAX_CLIP_SECONDS", "12"))  # shorter sources are used whole

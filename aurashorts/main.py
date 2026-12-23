@@ -31,14 +31,14 @@ def screen(cands, topic, good, spare, seen):
                 c.start, c.dur = analyze.best_window(c.path)
                 good.append(c)
                 continue
-            if not verdict["usable"]:
-                print(f"[main] skip {c.source_id}: not suitable to post")
+            if not verdict["safe"]:
+                print(f"[main] skip {c.source_id}: unsafe to post")
                 continue
             c.start, c.dur = verdict["start"], verdict["dur"]
-            if verdict["relevant"]:
+            if verdict["relevant"] and verdict["usable"]:
                 good.append(c)
-            else:
-                spare.append((verdict["score"], c))
+            else:   # weak clips (adverts, templates...) are only a last resort
+                spare.append((verdict["score"] - (0 if verdict["usable"] else 100), c))
         except Exception as e:  # noqa: BLE001
             print(f"[main] skip {c.source_id}: {e}")
 
@@ -52,12 +52,13 @@ def run(args):
     shutil.rmtree(config.WORK, ignore_errors=True)
     config.WORK.mkdir(parents=True, exist_ok=True)
 
+    want = min(4, config.N_CLIPS)   # fill up to this many; MIN_CLIPS is only the hard floor
     good, spare, seen = [], [], set()   # spare: off topic, but complete and worth watching
     screen(sources.gather(topic, config.N_CLIPS + 4, used, args.local_clips), topic, good, spare, seen)
-    if len(good) + len(spare) < config.MIN_CLIPS and not args.local_clips:
+    if len(good) + len(spare) < want and not args.local_clips:
         print("[main] not enough usable clips - searching for general funny ones")
         screen(sources.gather(GENERAL, config.N_CLIPS + 4, used | seen), topic, good, spare, seen)
-    if len(good) < config.MIN_CLIPS and spare:
+    if len(good) < want and spare:
         spare.sort(key=lambda x: -x[0])
         extra = [c for _, c in spare[: config.N_CLIPS - len(good)]]
         print(f"[main] only {len(good)} on topic - adding {len(extra)} of the closest/funniest clips and retitling")
