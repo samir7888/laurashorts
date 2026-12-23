@@ -4,6 +4,45 @@ from pathlib import Path
 from . import analyze, config, director, render, review, sources, state, topics
 
 
+GENERAL = dict(adj="Funniest", topic="Random", noun="Moments",
+               queries=["funny fails", "funny cats", "funny dogs"])
+
+
+def screen(cands, topic, good, spare, seen):
+    """Sort candidates into on-topic (good) and usable-but-off-topic (spare)."""
+    for c in cands:
+        if len(good) == config.N_CLIPS:
+            break
+        if c.source_id in seen:
+            continue
+        seen.add(c.source_id)
+        try:
+            dur, w, h, _ = sources.probe(c.path)
+            if min(w, h) < 360 or dur < 3:
+                continue
+            if analyze.already_ranked(c.path, c.title):
+                print(f"[main] skip {c.source_id}: already has a ranking title")
+                continue
+            verdict = review.review(c.path, topic, c.title)
+            if not verdict:
+                if c.source_id.startswith("archive_"):
+                    print(f"[main] skip {c.source_id}: archive clip and Gemini could not check it")
+                    continue
+                c.start, c.dur = analyze.best_window(c.path)
+                good.append(c)
+                continue
+            if not verdict["usable"]:
+                print(f"[main] skip {c.source_id}: not suitable to post")
+                continue
+            c.start, c.dur = verdict["start"], verdict["dur"]
+            if verdict["relevant"]:
+                good.append(c)
+            else:
+                spare.append((verdict["score"], c))
+        except Exception as e:  # noqa: BLE001
+            print(f"[main] skip {c.source_id}: {e}")
+
+
 def run(args):
     random.seed()
     hist = state.load()
@@ -13,34 +52,17 @@ def run(args):
     shutil.rmtree(config.WORK, ignore_errors=True)
     config.WORK.mkdir(parents=True, exist_ok=True)
 
-    cands = sources.gather(topic, config.N_CLIPS + 4, used, args.local_clips)
-    good = []
-    for c in cands:
-        try:
-            dur, w, h, _ = sources.probe(c.path)
-            if min(w, h) < 360:
-                continue
-            if dur < 3:
-                continue
-            if analyze.already_ranked(c.path, c.title):
-                print(f"[main] skip {c.source_id}: already has a ranking title")
-                continue
-            verdict = review.review(c.path, topic, c.title)
-            if not verdict and c.source_id.startswith("archive_"):
-                print(f"[main] skip {c.source_id}: archive clip and Gemini could not check it")
-                continue
-            if verdict and not verdict["relevant"]:
-                print(f"[main] skip {c.source_id}: off topic")
-                continue
-            if verdict:
-                c.start, c.dur = verdict["start"], verdict["dur"]
-            else:
-                c.start, c.dur = analyze.best_window(c.path)
-            good.append(c)
-        except Exception as e:  # noqa: BLE001
-            print(f"[main] skip {c.source_id}: {e}")
-        if len(good) == config.N_CLIPS:
-            break
+    good, spare, seen = [], [], set()   # spare: off topic, but complete and worth watching
+    screen(sources.gather(topic, config.N_CLIPS + 4, used, args.local_clips), topic, good, spare, seen)
+    if len(good) + len(spare) < config.MIN_CLIPS and not args.local_clips:
+        print("[main] not enough usable clips - searching for general funny ones")
+        screen(sources.gather(GENERAL, config.N_CLIPS + 4, used | seen), topic, good, spare, seen)
+    if len(good) < config.MIN_CLIPS and spare:
+        spare.sort(key=lambda x: -x[0])
+        extra = [c for _, c in spare[: config.N_CLIPS - len(good)]]
+        print(f"[main] only {len(good)} on topic - adding {len(extra)} of the closest/funniest clips and retitling")
+        good += extra
+        topic = GENERAL   # the title must not promise a topic the clips don't show
     if len(good) < min(config.MIN_CLIPS, config.N_CLIPS):
         sys.exit(f"[main] only {len(good)} usable clips (need {config.MIN_CLIPS}) - aborting without upload")
     elif len(good) < config.N_CLIPS:
