@@ -20,6 +20,17 @@ punch-zoom, synthesised whoosh/pop/impact/riser/ding, loudnorm -12 LUFS) -> YouT
 5. Repo Settings -> Actions -> allow workflows read/write (the job commits `state/history.json` so topics/clips never repeat).
 6. Actions tab -> "AuraShorts - make & upload" -> Run workflow with **no_upload = true** first and download the `rendered-short` artifact.
 
+## Clip length and relevance
+Sources up to `MAX_CLIP_SECONDS` (12) are used whole. Longer ones are trimmed to about `CLIP_SECONDS` (9), at least
+`MIN_CLIP_SECONDS` (6). With a Gemini key, each candidate is watched first: off-topic ones are dropped and the full
+moment is picked. Fewer than `MIN_CLIPS` (4) usable clips means no video and no upload.
+The Internet Archive fallback is off by default because its matches are often unrelated to the topic.
+
+## If YouTube says "confirm you're not a bot"
+The block is mainly on the IP address of GitHub's servers. The workflow runs a PO token provider, which may help but
+cannot guarantee it. The stronger options are a self-hosted runner on your own Linux/WSL machine (repo variable
+`RUNNER=self-hosted`, needs ffmpeg, Node, Docker and fonts-noto-color-emoji) or a residential proxy (`YTDLP_PROXY` secret).
+
 ## Run locally
     pip install -r requirements.txt   # + ffmpeg and a Noto Color Emoji font on the system
     export GEMINI_API_KEY=...

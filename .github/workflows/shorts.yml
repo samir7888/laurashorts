@@ -23,7 +23,8 @@ permissions:
 
 jobs:
   make:
-    runs-on: ubuntu-latest
+    # set repo variable RUNNER=self-hosted to download from your own (residential) IP
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -32,12 +33,18 @@ jobs:
       - uses: actions/setup-node@v4          # yt-dlp needs a JS runtime for YouTube
         with: { node-version: "20" }
       - name: System deps (ffmpeg + colour emoji font)
+        if: runner.environment == 'github-hosted'
         run: |
           sudo apt-get update -y
           sudo apt-get install -y ffmpeg fonts-noto-color-emoji
       - run: |
           pip install -r requirements.txt
-          python -m pip install --upgrade yt-dlp
+          python -m pip install --upgrade yt-dlp bgutil-ytdlp-pot-provider==2.0.2
+      - name: Start PO token provider (may help with YouTube bot checks)
+        continue-on-error: true
+        run: |
+          docker rm -f bgutil-provider 2>/dev/null || true
+          docker run -d --name bgutil-provider --init -p 127.0.0.1:4416:4416 brainicism/bgutil-ytdlp-pot-provider:2.0.2
       - name: Write yt-dlp cookies (optional, helps against YouTube bot checks on runner IPs)
         env: { YT_COOKIES: "${{ secrets.YT_COOKIES }}" }
         run: |
@@ -56,7 +63,8 @@ jobs:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          SOURCE_ORDER: tiktok,youtube,archive
+          SOURCE_ORDER: tiktok,youtube
+          YTDLP_PROXY: ${{ secrets.YTDLP_PROXY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
         run: |
           ARGS=""

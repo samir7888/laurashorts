@@ -195,7 +195,10 @@ def render(topic, clips, out_path, palette=None):
     canvas = np.zeros((H, W, 3), np.uint8)
     canvas[:TITLE_BAR_H] = title_arr
 
-    durs = [c.dur + (0.7 if i == n - 1 else 0) for i, c in enumerate(clips)]
+    from .sources import probe
+    # the #1 clip gets a short extra tail, only if the source still has footage for it
+    durs = [c.dur + (max(min(0.7, probe(c.path)[0] - c.start - c.dur), 0) if i == n - 1 else 0)
+            for i, c in enumerate(clips)]
     frames_per = [max(int(round(d * FPS)), 1) for d in durs]
     total = sum(frames_per) / FPS
     tl = sfx.Timeline(total + 1.5)
@@ -204,7 +207,7 @@ def render(topic, clips, out_path, palette=None):
     enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
                             "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
                             "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(video_tmp)], stdin=subprocess.PIPE)
-    shown, t_cursor = {}, 0.0
+    shown, t_cursor, silent = {}, 0.0, []
     fsize = W * VIDEO_H * 3
     for ci, c in enumerate(clips):
         nf, last = frames_per[ci], ci == n - 1
@@ -261,7 +264,10 @@ def render(topic, clips, out_path, palette=None):
 
         # ---- sound design for this cut
         T = t_cursor
-        tl.mix_audio(_clip_audio(c, durs[ci]), T)
+        audio = _clip_audio(c, durs[ci])
+        tl.mix_audio(audio, T)
+        if np.abs(audio).max() < 0.02:
+            silent.append((T, T + nf / FPS))
         tl.add("whoosh", max(T - 0.10, 0), 0.7)
         tl.add("pop", T + 0.05, 0.6)
         if last:
@@ -277,12 +283,15 @@ def render(topic, clips, out_path, palette=None):
     enc.wait()
 
     # ---- background music layer
+    # only under clips with no sound of their own, so it never fights a clip's music
     bg_vol = float(os.getenv("BG_MUSIC_VOL", "0.18"))
-    if bg_vol > 0:
+    if bg_vol > 0 and silent:
         import random as _random
         bg = sfx.make_bg_music(total + 1.5, seed=_random.randint(0, 999))
         n_frames = min(len(bg), len(tl.buf))
-        tl.buf[:n_frames] += bg[:n_frames] * bg_vol
+        for a, b in silent:
+            i, j = int(a * sfx.SR), min(int(b * sfx.SR), n_frames)
+            tl.buf[i:j] += bg[i:j] * bg_vol
         print(f"[render] background music mixed in (vol={bg_vol})")
 
     # ---- audio mux + loudness normalisation (reference shorts sit around -9..-13 LUFS)

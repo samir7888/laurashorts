@@ -6,13 +6,15 @@ from . import config
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 
-def generate_json(prompt, images=(), temperature=1.0, retries=3):
+def generate_json(prompt, images=(), temperature=1.0, retries=3, video=None):
     if not config.GEMINI_KEY:
         return None
     parts = [{"text": prompt}]
     for img in images:  # list of jpeg bytes
         parts.append({"inline_data": {"mime_type": "image/jpeg",
                                       "data": base64.b64encode(img).decode()}})
+    if video:  # mp4 bytes
+        parts.append({"inline_data": {"mime_type": "video/mp4", "data": base64.b64encode(video).decode()}})
     body = {"contents": [{"parts": parts}],
             "generationConfig": {"temperature": temperature,
                                  "responseMimeType": "application/json"}}

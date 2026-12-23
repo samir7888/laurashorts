@@ -1,7 +1,7 @@
 """python -m aurashorts.main [--no-upload] [--local-clips DIR] [--topic 'Funniest|Tattoo|Fails|search hint']"""
 import argparse, os, random, shutil, sys, time
 from pathlib import Path
-from . import analyze, config, director, render, sources, state, topics
+from . import analyze, config, director, render, review, sources, state, topics
 
 
 def run(args):
@@ -20,21 +20,30 @@ def run(args):
             dur, w, h, _ = sources.probe(c.path)
             if min(w, h) < 360:
                 continue
-            c.start, c.dur = analyze.best_window(c.path, config.CLIP_SECONDS)
+            if dur < 3:
+                continue
+            verdict = review.review(c.path, topic, c.title)
+            if verdict and not verdict["relevant"]:
+                print(f"[main] skip {c.source_id}: off topic")
+                continue
+            if verdict:
+                c.start, c.dur = verdict["start"], verdict["dur"]
+            else:
+                c.start, c.dur = analyze.best_window(c.path)
             good.append(c)
         except Exception as e:  # noqa: BLE001
             print(f"[main] skip {c.source_id}: {e}")
         if len(good) == config.N_CLIPS:
             break
-    if not good:
-        sys.exit("[main] no usable clips found - aborting without upload")
+    if len(good) < min(config.MIN_CLIPS, config.N_CLIPS):
+        sys.exit(f"[main] only {len(good)} usable clips (need {config.MIN_CLIPS}) - aborting without upload")
     elif len(good) < config.N_CLIPS:
         print(f"[main] only {len(good)} usable clips (requested {config.N_CLIPS}) - rendering with what we have")
 
     ordered, meta = director.direct(topic, good)
     for c in ordered:
         try:
-            print(f"   #{c.rank} {c.label} {c.emoji} (score {c.score:.1f}) src={c.source_id} @ {c.start:.1f}s")
+            print(f"   #{c.rank} {c.label} {c.emoji} (score {c.score:.1f}) src={c.source_id} @ {c.start:.1f}s for {c.dur:.1f}s")
         except UnicodeEncodeError:
             print(f"   #{c.rank} {c.label} (score {c.score:.1f}) src={c.source_id} @ {c.start:.1f}s")
     config.OUT.mkdir(exist_ok=True)

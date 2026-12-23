@@ -28,7 +28,10 @@ DIM_ALPHA = 0.55
 
 # ---- structure -----------------------------------------------------------
 N_CLIPS = int(os.getenv("N_CLIPS", "6"))
-CLIP_SECONDS = float(os.getenv("CLIP_SECONDS", "3.4"))
+MIN_CLIPS = int(os.getenv("MIN_CLIPS", "4"))              # fewer on-topic clips than this -> no video
+MIN_CLIP_SECONDS = float(os.getenv("MIN_CLIP_SECONDS", "6"))
+CLIP_SECONDS = float(os.getenv("CLIP_SECONDS", "9"))      # target length when trimming a long source
+MAX_CLIP_SECONDS = float(os.getenv("MAX_CLIP_SECONDS", "12"))  # shorter sources are used whole
 TARGET_LUFS = -12.0
 
 # ---- APIs ----------------------------------------------------------------
@@ -39,6 +42,7 @@ PIXABAY_KEY = os.getenv("PIXABAY_API_KEY", "")
 COVERR_KEY = os.getenv("COVERR_API_KEY", "")
 GIPHY_KEY = os.getenv("GIPHY_API_KEY", "")
 # Tried in this order until enough clips are found. Providers without a key are skipped silently.
-SOURCE_ORDER = [s.strip() for s in os.getenv("SOURCE_ORDER", "tiktok,youtube,archive").split(",") if s.strip()]
+SOURCE_ORDER = [s.strip() for s in os.getenv("SOURCE_ORDER", "tiktok,youtube").split(",") if s.strip()]
 COOKIES_FILE = os.getenv("YT_COOKIES_FILE", "")  # optional Netscape cookies.txt for yt-dlp YouTube
+YTDLP_PROXY = os.getenv("YTDLP_PROXY", "")  # optional proxy, for blocked datacenter IPs
 TIKTOK_COOKIES_FILE = os.getenv("TIKTOK_COOKIES_FILE", "")  # optional cookies.txt for TikTok downloads

@@ -19,7 +19,7 @@ if env_path.exists():
 os.environ["GEMINI_MODEL"] = "gemini-3.5-flash-lite"
 # Keep SOURCE_ORDER from .env, default to tiktok then youtube
 if "SOURCE_ORDER" not in os.environ:
-    os.environ["SOURCE_ORDER"] = "tiktok,youtube,archive"
+    os.environ["SOURCE_ORDER"] = "tiktok,youtube"
 
 # --- hand off to main ---
 sys.path.insert(0, str(Path(__file__).parent))

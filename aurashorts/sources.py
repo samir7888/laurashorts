@@ -59,6 +59,7 @@ def from_youtube(queries, need, used, outdir):
         "outdir": str(outdir),
         "cookies": config.COOKIES_FILE if (config.COOKIES_FILE and Path(config.COOKIES_FILE).exists()) else "",
         "has_node": bool(shutil.which("node")),
+        "proxy": config.YTDLP_PROXY,
     }
 
     worker_code = r'''
@@ -80,6 +81,8 @@ def _opts(extra=None):
         o["cookiefile"] = cookies
     if has_node:
         o["js_runtimes"] = {"node": {}}
+    if params["proxy"]:
+        o["proxy"] = params["proxy"]
     o.update(extra or {})
     return o
 
@@ -101,7 +104,7 @@ with yt_dlp.YoutubeDL(_opts({"extract_flat": True})) as y:
 random.shuffle(found)
 print(f"[yt] {len(found)} short candidates", flush=True)
 
-clips = []
+clips, blocked = [], 0
 opts = _opts({
     # Prefer combined MP4 first (works for most Shorts), then video+audio merge, then any single best.
     "format": (
@@ -116,6 +119,9 @@ with yt_dlp.YoutubeDL(opts) as y:
     for e in found:
         if len(clips) >= need:
             break
+        if blocked >= 3:
+            print("[yt] bot check 3 times in a row - this IP is blocked, giving up", flush=True)
+            break
         try:
             info = y.extract_info(f"https://www.youtube.com/watch?v={e['id']}", download=True)
             p = y.prepare_filename(info)
@@ -123,9 +129,11 @@ with yt_dlp.YoutubeDL(opts) as y:
                 p = str(Path(p).with_suffix(".mp4"))
             if not Path(p).exists():
                 continue
+            blocked = 0
             clips.append({"path": p, "source_id": e["id"], "title": e.get("title") or ""})
             print(f"[yt] got {e['id']} ({info.get('duration') or 0:.0f}s)", flush=True)
         except Exception as ex:
+            blocked = blocked + 1 if "not a bot" in str(ex) else 0
             print(f"[yt] download failed {e['id']}: {str(ex)[:120]}", flush=True)
 
 sys.stdout.write(json.dumps(clips))
@@ -342,6 +350,7 @@ def from_tiktok(queries, need, used, outdir):
         "used": list(used),
         "outdir": str(outdir),
         "tt_cookies": tt_cookies,
+        "proxy": config.YTDLP_PROXY,
         "seeds": _TT_SEEDS,
         "default_seeds": _TT_DEFAULT_SEEDS,
     }
@@ -471,6 +480,8 @@ ydl_opts = {
 }
 if tt_cookies and Path(tt_cookies).exists():
     ydl_opts["cookiefile"] = tt_cookies
+if params["proxy"]:
+    ydl_opts["proxy"] = params["proxy"]
 
 clips = []
 with yt_dlp.YoutubeDL(ydl_opts) as y:
