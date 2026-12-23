@@ -22,6 +22,9 @@ def run(args):
                 continue
             if dur < 3:
                 continue
+            if analyze.already_ranked(c.path, c.title):
+                print(f"[main] skip {c.source_id}: already has a ranking title")
+                continue
             verdict = review.review(c.path, topic, c.title)
             if verdict and not verdict["relevant"]:
                 print(f"[main] skip {c.source_id}: off topic")

@@ -39,6 +39,25 @@ def _signals(path, w, h, has_a):
     return motion, loud
 
 
+def already_ranked(path, title=""):
+    """True for someone else's ranking video: their title and list would show up under ours.
+    Looks at the source title, then for a black title bar with lettering at the top of the picture."""
+    if re.search(r"\brank(ing|ed)?\b|\btop\s*\d+\b", title or "", re.I):
+        return True
+    dur, *_ = probe(path)
+    hits = 0
+    for part in (0.2, 0.5, 0.8):
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{dur * part:.2f}", "-i", str(path), "-frames:v", "1",
+                              "-vf", "crop=iw:ih*0.15:0:0,scale=180:48", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"],
+                             capture_output=True).stdout
+        if len(raw) != 180 * 48 * 3:
+            continue
+        value = np.frombuffer(raw, np.uint8).reshape(-1, 3).max(axis=1)
+        black, lettering = (value < 30).mean(), (value > 180).mean()
+        hits += bool(black > 0.6 and lettering > 0.03)  # a plain letterbox has no lettering
+    return hits >= 2
+
+
 def shot_changes(path):
     """Timestamps (seconds) of hard cuts inside a source."""
     err = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(path), "-an", "-vf",
