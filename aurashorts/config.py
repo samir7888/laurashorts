@@ -42,7 +42,7 @@ PIXABAY_KEY = os.getenv("PIXABAY_API_KEY", "")
 COVERR_KEY = os.getenv("COVERR_API_KEY", "")
 GIPHY_KEY = os.getenv("GIPHY_API_KEY", "")
 # Tried in this order until enough clips are found. Providers without a key are skipped silently.
-SOURCE_ORDER = [s.strip() for s in os.getenv("SOURCE_ORDER", "tiktok,youtube").split(",") if s.strip()]
+SOURCE_ORDER = [s.strip() for s in os.getenv("SOURCE_ORDER", "tiktok,youtube,archive").split(",") if s.strip()]
 COOKIES_FILE = os.getenv("YT_COOKIES_FILE", "")  # optional Netscape cookies.txt for yt-dlp YouTube
 YTDLP_PROXY = os.getenv("YTDLP_PROXY", "")  # optional proxy, for blocked datacenter IPs
 TIKTOK_COOKIES_FILE = os.getenv("TIKTOK_COOKIES_FILE", "")  # optional cookies.txt for TikTok downloads

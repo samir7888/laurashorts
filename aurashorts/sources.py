@@ -1095,7 +1095,7 @@ def gather(topic, need, used, local_dir=None):
         if not fn or len(clips) >= need:
             continue
         try:
-            got = fn(topic["queries"] if name in FAIL_LIKE else stock_q, need - len(clips),
+            got = fn(topic["queries"] if name in FAIL_LIKE else stock_q, need - len(clips) + (6 if name == "archive" else 0),
                      used | {c.source_id for c in clips}, outdir)
         except Exception as e:  # noqa: BLE001 - one broken provider must never kill the run
             print(f"[sources] {name} crashed: {e}")

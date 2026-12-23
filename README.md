@@ -24,7 +24,8 @@ punch-zoom, synthesised whoosh/pop/impact/riser/ding, loudnorm -12 LUFS) -> YouT
 Sources up to `MAX_CLIP_SECONDS` (12) are used whole. Longer ones are trimmed to about `CLIP_SECONDS` (9), at least
 `MIN_CLIP_SECONDS` (6). With a Gemini key, each candidate is watched first: off-topic ones are dropped and the full
 moment is picked. Fewer than `MIN_CLIPS` (4) usable clips means no video and no upload.
-The Internet Archive fallback is off by default because its matches are often unrelated to the topic.
+The Internet Archive is the last fallback. Its matches are often unrelated, so its clips are only used when Gemini
+has watched them and confirmed the topic.
 
 ## If YouTube says "confirm you're not a bot"
 The block is mainly on the IP address of GitHub's servers. The workflow runs a PO token provider, which may help but

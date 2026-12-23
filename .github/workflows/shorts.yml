@@ -63,7 +63,7 @@ jobs:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          SOURCE_ORDER: tiktok,youtube
+          SOURCE_ORDER: tiktok,youtube,archive
           YTDLP_PROXY: ${{ secrets.YTDLP_PROXY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
         run: |

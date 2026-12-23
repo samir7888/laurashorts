@@ -26,6 +26,9 @@ def run(args):
                 print(f"[main] skip {c.source_id}: already has a ranking title")
                 continue
             verdict = review.review(c.path, topic, c.title)
+            if not verdict and c.source_id.startswith("archive_"):
+                print(f"[main] skip {c.source_id}: archive clip and Gemini could not check it")
+                continue
             if verdict and not verdict["relevant"]:
                 print(f"[main] skip {c.source_id}: off topic")
                 continue
