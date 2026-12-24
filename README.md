@@ -1,6 +1,6 @@
 # AuraShorts auto-pipeline
 
-Makes and uploads "Ranking Funniest/Best X Fails/Moments" Shorts, 3 per day, via GitHub Actions.
+Makes and uploads "Ranking Funniest/Best X Fails/Moments" Shorts, 6 per day, via GitHub Actions.
 
 **Pipeline:** topic (Gemini) -> find clips (yt-dlp search, Pexels fallback) -> auto-trim each clip to its peak moment
 (motion + loudness) -> Gemini "director" looks at one frame per clip and writes the label, emoji, funny-score, description, tags
@@ -44,7 +44,7 @@ cannot guarantee it. The stronger options are a self-hosted runner on your own L
 * **YouTube blocks datacenter IPs.** yt-dlp on GitHub runners often gets "confirm you're not a bot". Fix: export cookies from a
   throwaway Google account's browser (cookies.txt extension) into the `YT_COOKIES` secret. If still blocked, the run aborts
   *without* uploading (never posts a half-empty video).
-* **API quota:** an upload costs 1,600 of the 10,000 daily units -> 3/day is fine. New/unaudited API projects may force uploads to
+* **API quota:** by default a Google Cloud project allows 100 `videos.insert` calls a day, so 6/day fits. New/unaudited API projects may force uploads to
   *private* until audited (set `YT_PRIVACY=private` env to test deliberately).
 * **Sounds** are synthesised in `aurashorts/sfx.py` (no licences). Edit there to change whoosh/impact character.
 * **Look** lives in `config.py` (sizes, colours) and `render.py` (`PALETTES` = occasional colour twists, `LX/STEP` list layout).
